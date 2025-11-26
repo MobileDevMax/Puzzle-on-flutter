@@ -1,0 +1,148 @@
+import 'dart:math';
+import 'package:flutter/material.dart';
+
+void main() => runApp(PuzzleApp());
+
+class PuzzleApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Puzzle',
+      home: PuzzlePage(),
+    );
+  }
+}
+
+class PuzzlePage extends StatefulWidget {
+  @override
+  _PuzzlePageState createState() => _PuzzlePageState();
+}
+
+class _PuzzlePageState extends State<PuzzlePage> {
+  final int gridSize = 3; 
+  late List<int> solvedTiles;
+  late List<int> shuffledTiles;
+
+  @override
+  void initState() {
+    super.initState();
+    solvedTiles = List<int>.generate(gridSize * gridSize, (i) => i);
+    shuffledTiles = List<int>.from(solvedTiles);
+    shuffleTiles();
+  }
+
+  void shuffleTiles() {
+    do {
+      shuffledTiles.shuffle();
+    } while (!_isSolvable() || _isCompleted()); 
+  }
+
+  bool _isSolvable() {
+    int inversions = 0;
+    List<int> tilesWithoutZero = List<int>.from(shuffledTiles);
+    tilesWithoutZero.remove(0);
+    for (int i = 0; i < tilesWithoutZero.length; i++) {
+      for (int j = i + 1; j < tilesWithoutZero.length; j++) {
+        if (tilesWithoutZero[i] > tilesWithoutZero[j]) {
+          inversions++;
+        }
+      }
+    }
+    return inversions % 2 == 0;
+  }
+
+  bool _isCompleted() {
+    for (int i = 0; i < solvedTiles.length; i++) {
+      if (shuffledTiles[i] != solvedTiles[i]) return false;
+    }
+    return true;
+  }
+
+  void onTileTap(int index) {
+    int emptyIndex = shuffledTiles.indexOf(0);
+    int row1 = index ~/ gridSize;
+    int col1 = index % gridSize;
+    int row2 = emptyIndex ~/ gridSize;
+    int col2 = emptyIndex % gridSize;
+
+    if ((row1 - row2).abs() + (col1 - col2).abs() == 1) {
+      setState(() {
+        int temp = shuffledTiles[index];
+        shuffledTiles[index] = shuffledTiles[emptyIndex];
+        shuffledTiles[emptyIndex] = temp;
+      });
+
+      if (_isCompleted()) {
+        showDialog(
+          context: context,
+          builder: (_) => AlertDialog(
+            title: Text('Congratulations!'),
+            content: Text('You solved the puzzle!'),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  setState(() {
+                    shuffleTiles();
+                  });
+                },
+                child: Text('Play Again'),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Puzzle'),
+        actions: [
+          IconButton(
+            icon: Icon(Icons.refresh),
+            onPressed: () {
+              setState(() {
+                shuffleTiles();
+              });
+            },
+          ),
+        ],
+      ),
+      body: GridView.builder(
+        padding: const EdgeInsets.all(16),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: gridSize,
+        ),
+        itemCount: shuffledTiles.length,
+        itemBuilder: (context, index) {
+          final value = shuffledTiles[index];
+          return GestureDetector(
+            onTap: () => onTileTap(index),
+            child: Container(
+              margin: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: value == 0 ? Colors.grey[300] : Colors.blueAccent,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Center(
+                child: value == 0
+                    ? SizedBox.shrink() 
+                    : Text(
+                        '$value',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                      ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
